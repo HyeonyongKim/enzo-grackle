@@ -14,6 +14,7 @@
 ************************************************************************/
 
 #include "preincludes.h"
+#include "EnzoTiming.h"     /* GRACKLE_TIMER: performance.out section */
 #include "performance.h"
 #include "macros_and_parameters.h"
 #include "typedefs.h"
@@ -32,6 +33,37 @@ int GetUnits(float *DensityUnits, float *LengthUnits,
 	     float *TemperatureUnits, float *TimeUnits,
 	     float *VelocityUnits, FLOAT Time);
 int FindField(int field, int farray[], int numfields);
+
+/* === GRACKLE_TIMER: chemistry wall-time accounting ====================
+   (ML-surrogate project, 2026-07-03.) Accumulates per-rank wall time
+   spent inside grackle's solve_chemistry. Rank 0 prints a progress line
+   at most once per GRACKLE_TIMER_INTERVAL seconds; every rank prints one
+   final summary at exit (incl. chemistry fraction of wall time since the
+   first call). Detailed per-cycle record: performance.out section
+   "GrackleWrapper". Delete this block and the stamps around
+   solve_chemistry to remove. */
+#include <sys/time.h>
+#include <stdlib.h>
+#define GRACKLE_TIMER_INTERVAL 1800.0   /* seconds of wall time */
+static double gr_time = 0.0, gr_t_first = -1.0, gr_t_lastprint = -1.0;
+static long long gr_calls = 0, gr_cells = 0;
+static double gr_wt(void)
+{
+  struct timeval tv;
+  gettimeofday(&tv, NULL);
+  return (double)tv.tv_sec + 1.0e-6 * (double)tv.tv_usec;
+}
+static void gr_report(void)
+{
+  double wall = gr_wt() - gr_t_first;
+  if (gr_cells > 0 && wall > 0.0)
+    fprintf(stderr, "GRACKLE_TIMER final P%"ISYM": %.4e s chem / %.4e s "
+            "wall-since-first-call = %.2f%% | %lld calls, %lld cells, "
+            "%.2f us/cell\n", MyProcessorNumber, gr_time, wall,
+            100.0 * gr_time / wall, gr_calls, gr_cells,
+            1.0e6 * gr_time / (double)gr_cells);
+}
+/* === end GRACKLE_TIMER helpers ======================================== */
 
 int grid::GrackleWrapper()
 {
@@ -277,9 +309,32 @@ int grid::GrackleWrapper()
 
   /* Call the chemistry solver. */
 
+  double gr_t0 = gr_wt();                              /* GRACKLE_TIMER */
+  if (gr_t_first < 0.0) {
+    gr_t_first = gr_t0;
+    gr_t_lastprint = gr_t0;
+    atexit(gr_report);
+  }
+  TIMER_START("GrackleWrapper");   /* section in performance.out */
+
   if (solve_chemistry(&grackle_units, &my_fields, (double) dt_cool) == FAIL){
     fprintf(stderr, "Error in Grackle solve_chemistry.\n");
+    TIMER_STOP("GrackleWrapper");
     return FAIL;
+  }
+
+  TIMER_STOP("GrackleWrapper");
+  gr_time += gr_wt() - gr_t0;                          /* GRACKLE_TIMER */
+  gr_calls++;
+  gr_cells += (long long) size;
+  if (MyProcessorNumber == 0 &&
+      gr_wt() - gr_t_lastprint > GRACKLE_TIMER_INTERVAL) {
+    gr_t_lastprint = gr_wt();
+    fprintf(stderr, "GRACKLE_TIMER P%"ISYM": %.4e s chem in %.4e s wall "
+            "(%.2f%%) / %lld calls / %lld cells (%.2f us/cell)\n",
+            MyProcessorNumber, gr_time, gr_wt() - gr_t_first,
+            100.0 * gr_time / (gr_wt() - gr_t_first), gr_calls, gr_cells,
+            1.0e6 * gr_time / (double)gr_cells);
   }
 
   if (HydroMethod != Zeus_Hydro) {
