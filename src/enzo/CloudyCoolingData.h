@@ -12,6 +12,9 @@ struct CloudyCoolingDataType
   // Use a CMB temperature floor.
   int CMBTemperatureFloor;
 
+  // Apply Enzo's hard post-cooling CMB temperature floor.
+  int EnzoHardCMBTemperatureFloor;
+
   // Flag to control whether or not to include heating from Cloudy.
   int IncludeCloudyHeating;
 

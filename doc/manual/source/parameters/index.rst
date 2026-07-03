@@ -1877,6 +1877,13 @@ creating Cloudy datasets.
     (T\ :sub:`CMB`\  = 2.72 (1 + z) K). This is accomplished in the
     code by subtracting the cooling rate at T\ :sub:`CMB`\  such that
     Cooling = Cooling(T) - Cooling(T\ :sub:`CMB`\ ). Default: 1 (on).
+``EnzoHardCMBTemperatureFloor`` (external)
+    An integer (0 or 1) specifying whether Enzo applies a hard
+    post-cooling floor at T\ :sub:`CMB` in ``Grid_GrackleWrapper.C``.
+    This is independent of ``CMBTemperatureFloor``. Set
+    ``CMBTemperatureFloor = 1`` and
+    ``EnzoHardCMBTemperatureFloor = 0`` to use only Grackle's effective
+    CMB cooling correction. Default: 1 (on).
 ``CloudyElectronFractionFactor`` (external)
     A float value to account for additional electrons contributed by
     metals. This is only used with Cloudy datasets with dimension
@@ -6119,4 +6126,3 @@ Radiation-Hydrodynamics Tests 14/15 - Cosmological HI ionization (414/415)
    Location of ionization source for test 415, in scaled length units,
    in the x,y,z directions. Default: 0 (all).
    Example EtaCenter = 0.5 0.5 0.5
-

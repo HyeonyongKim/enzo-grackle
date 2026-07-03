@@ -543,6 +543,8 @@ int SetDefaultGlobalValues(TopGridData &MetaData)
   CloudyCoolingData.CloudyCoolingGridFile          = "";
   CloudyCoolingData.IncludeCloudyHeating           = 0;
   CloudyCoolingData.CMBTemperatureFloor            = 1;         // use CMB floor.
+  // Added by Hyeonyong_Kim on 2026-06-11.
+  CloudyCoolingData.EnzoHardCMBTemperatureFloor    = 1;         // hard post-cooling safeguard.
   CloudyCoolingData.CloudyElectronFractionFactor = 9.153959e-3; // calculated using Cloudy 07.02 abundances
 
   use_grackle = FALSE;

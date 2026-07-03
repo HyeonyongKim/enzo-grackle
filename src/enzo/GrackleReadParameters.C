@@ -177,7 +177,11 @@ int GrackleReadParameters(FILE *fptr, FLOAT InitTime)
   grackle_data->primordial_chemistry           = (Eint32) MultiSpecies;
   grackle_data->metal_cooling                  = (Eint32) MetalCooling;
   grackle_data->h2_on_dust                     = (Eint32) H2FormationOnDust;
-  grackle_data->cmb_temperature_floor          = (Eint32) CloudyCoolingData.CMBTemperatureFloor;
+  // Modified by Hyeonyong_Kim on 2026-06-11.
+  // This controls Grackle's effective CMB cooling correction independently
+  // of EnzoHardCMBTemperatureFloor.
+  grackle_data->cmb_temperature_floor          =
+    (Eint32) CloudyCoolingData.CMBTemperatureFloor;
   grackle_data->three_body_rate                = (Eint32) ThreeBodyRate;
   grackle_data->cie_cooling                    = (Eint32) CIECooling;
   grackle_data->h2_optical_depth_approximation = (Eint32) H2OpticalDepthApproximation;

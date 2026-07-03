@@ -71,6 +71,8 @@ int InitializeCloudyCooling(FLOAT Time)
     fprintf(stderr,"CloudyCoolingGridFile: %s.\n",CloudyCoolingData.CloudyCoolingGridFile);
     fprintf(stderr,"IncludingCloudyHeating: %"ISYM".\n",CloudyCoolingData.IncludeCloudyHeating);
     fprintf(stderr,"CMBTemperatureFloor: %"ISYM".\n",CloudyCoolingData.CMBTemperatureFloor);
+    fprintf(stderr,"EnzoHardCMBTemperatureFloor: %"ISYM".\n",
+            CloudyCoolingData.EnzoHardCMBTemperatureFloor);
   }
 
   /* If using cosmology, compute the expansion factor and get units. */

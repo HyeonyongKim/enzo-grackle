@@ -102,7 +102,7 @@ int grid::GrackleWrapper()
 
   /* Compute the cooling time. */
 
-  FLOAT a = 1.0, dadt;
+  FLOAT a = 1.0, dadt, CurrentRedshift = 0.0, CurrentCMBTemperature = 0.0;  //#####
   float TemperatureUnits = 1, DensityUnits = 1, LengthUnits = 1,
     VelocityUnits = 1, TimeUnits = 1, aUnits = 1;
 
@@ -110,7 +110,10 @@ int grid::GrackleWrapper()
 	   &TimeUnits, &VelocityUnits, Time);
   if (ComovingCoordinates) {
     CosmologyComputeExpansionFactor(Time+0.5*dt_cool, &a, &dadt);
- 
+    CurrentRedshift = (1 + InitialRedshift)/a - 1;  //#####
+    CurrentCMBTemperature = 2.73 * (1.0 + CurrentRedshift);  //##### 
+    // printf("CurrentCMBTemperature = %"FSYM"\n", CurrentCMBTemperature);  //#####
+
     aUnits = 1.0/(1.0 + InitialRedshift);
   } else if (RadiationFieldRedshift > -1){
     a        = 1.0 / (1.0 + RadiationFieldRedshift);
@@ -142,7 +145,10 @@ int grid::GrackleWrapper()
 
   // Double check if there's a metal field when we have metal cooling
   if (MetalCooling && MetalFieldPresent == FALSE) {
-    ENZO_FAIL("Metal cooling is on, but no metal field present.");
+    if (debug)
+      fprintf(stderr, "Warning: No metal field found.  Turning OFF MetalCooling.\n");
+    MetalCooling = FALSE;
+    MetalNum = 0;
   }
 
   /* If both metal fields (Pop I/II and III) exist, create a field
@@ -278,6 +284,43 @@ int grid::GrackleWrapper()
 
   if (HydroMethod != Zeus_Hydro) {
     for (i = 0; i < size; i++) {
+
+      //##### Test for agora-cgm+clumps to impose constant CMB temperature floor by Ji-hoon Kim on Aug. 20, 2020 
+      //##### This is different from how Grackle acts when CMBTemperatureFloor = 1 (namely, a heating by Cooling_net(T) = Cooling_table(T) - Cooling_table(T_CMB)) 
+      //##### Modified by Hyeonyong_Kim on 2026-06-09 to use the local mean molecular weight for MultiSpecies > 0.
+      //##### Modified by Hyeonyong_Kim on 2026-06-11 to add an independent Enzo hard-floor switch.
+      //##### cf. in Grid_ComputePressure.C 
+      //#####     pressure[i] = (Gamma - 1.0)*density*gas_energy;  
+      //#####     in Grid_ComputeTemperatureField.C
+      //#####     temperature[i] = max((TemperatureUnits*temperature[i]*mol_weight/max(BaryonField[DensNum][i], tiny_number)), min_temperature);  
+
+      if ((CloudyCoolingData.EnzoHardCMBTemperatureFloor == 1) &&
+          (ComovingCoordinates == 1)) {
+        float inverse_mu = 1.0 / Mu;
+
+        if (MultiSpecies > 0) {
+          float number_density =
+            0.25*(BaryonField[HeINum][i] + BaryonField[HeIINum][i] +
+                  BaryonField[HeIIINum][i]) +
+            BaryonField[HINum][i] + BaryonField[HIINum][i] +
+            BaryonField[DeNum][i];
+
+          if (MultiSpecies > 1)
+            number_density += BaryonField[HMNum][i] +
+              0.5*(BaryonField[H2INum][i] + BaryonField[H2IINum][i]);
+
+          if (MetalFieldPresent)
+            number_density += MetalPointer[i] / 16.0;
+
+          inverse_mu = max(number_density, tiny_number) /
+            max(BaryonField[DensNum][i], tiny_number);
+        }
+
+        const float cmb_energy_floor = CurrentCMBTemperature * inverse_mu /
+          (Gamma - 1.0) / TemperatureUnits;
+        thermal_energy[i] = max(thermal_energy[i], cmb_energy_floor);
+      }
+
       BaryonField[TENum][i] = thermal_energy[i] +
         0.5 * POW(BaryonField[Vel1Num][i], 2.0);
       if(GridRank > 1)
