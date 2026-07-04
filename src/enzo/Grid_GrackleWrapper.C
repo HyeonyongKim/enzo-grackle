@@ -15,6 +15,7 @@
 
 #include "preincludes.h"
 #include "EnzoTiming.h"     /* GRACKLE_TIMER: performance.out section */
+#include "GrackleSurrogate.h"  /* phase-3 ML chemistry surrogate */
 #include "performance.h"
 #include "macros_and_parameters.h"
 #include "typedefs.h"
@@ -317,11 +318,76 @@ int grid::GrackleWrapper()
   }
   TIMER_START("GrackleWrapper");   /* section in performance.out */
 
+  /* === GRACKLE-SURROGATE hook (phase-3 v0, ML-surrogate project) =====
+     Set GSUR_WEIGHTS=/path/to/surrogate_weights.bin in the environment
+     to replace grackle's solve_chemistry with the ML surrogate.
+     v0 limits: MultiSpecies==2, no RT coupling, per-cell CPU loop.
+     GRACKLE_TIMER/performance.out time whichever solver runs, so the
+     surrogate's in-situ cost is measured by the same instrumentation. */
+  static int gsur_on = -1;
+  if (gsur_on < 0) {
+    const char *gsur_wf = getenv("GSUR_WEIGHTS");
+    gsur_on = 0;
+    if (gsur_wf != NULL) {
+      if (MultiSpecies == 2 && GrackleSurrogateLoad(gsur_wf) == 1)
+        gsur_on = 1;
+      else
+        fprintf(stderr, "GSUR: disabled (load failed or MultiSpecies!=2);"
+                " falling back to grackle.\n");
+    }
+  }
+
+  if (gsur_on == 1) {
+    double *s_frac = new double[(size_t) size * 9];
+    double *s_e = new double[size];
+    double *s_nH = new double[size];
+    double *s_lZ = new double[size];
+    const double v2 = (double) VelocityUnits * (double) VelocityUnits;
+    const double mh_cgs = 1.67262171e-24;
+    const double solar_z = 0.01295;  /* grackle SolarMetalFractionByMass */
+    float *spf[9] = {BaryonField[HINum], BaryonField[HIINum],
+                     BaryonField[HMNum], BaryonField[H2INum],
+                     BaryonField[H2IINum], BaryonField[HeINum],
+                     BaryonField[HeIINum], BaryonField[HeIIINum],
+                     BaryonField[DeNum]};
+    int sp;
+    for (i = 0; i < size; i++) {
+      double rho = (double) BaryonField[DensNum][i];
+      for (sp = 0; sp < 9; sp++)
+        s_frac[(size_t) i * 9 + sp] = (double) spf[sp][i] / rho;
+      double nH_code = (double) spf[0][i] + spf[1][i] + spf[2][i]
+        + spf[3][i] + spf[4][i];
+      s_nH[i] = nH_code * (double) DensityUnits / mh_cgs;
+      s_e[i] = (double) thermal_energy[i] * v2;
+      double fmz = (MetalFieldPresent && MetalPointer != NULL)
+        ? (double) MetalPointer[i] / rho : 0.0;
+      s_lZ[i] = (fmz > 1e-12) ? log10(fmz / solar_z) : -10.0;
+    }
+    if (GrackleSurrogateSolve(size, s_frac, s_e, s_nH,
+                              (double) dt_cool * (double) TimeUnits,
+                              (double) CurrentRedshift, s_lZ) != 1) {
+      fprintf(stderr, "Error in GrackleSurrogateSolve.\n");
+      TIMER_STOP("GrackleWrapper");
+      delete [] s_frac; delete [] s_e; delete [] s_nH; delete [] s_lZ;
+      return FAIL;
+    }
+    for (i = 0; i < size; i++) {
+      double rho = (double) BaryonField[DensNum][i];
+      for (sp = 0; sp < 9; sp++)
+        spf[sp][i] = (float) (s_frac[(size_t) i * 9 + sp] * rho);
+      thermal_energy[i] = (float) (s_e[i] / v2);
+    }
+    delete [] s_frac; delete [] s_e; delete [] s_nH; delete [] s_lZ;
+
+  } else {
+
   if (solve_chemistry(&grackle_units, &my_fields, (double) dt_cool) == FAIL){
     fprintf(stderr, "Error in Grackle solve_chemistry.\n");
     TIMER_STOP("GrackleWrapper");
     return FAIL;
   }
+
+  }  /* end surrogate/grackle switch */
 
   TIMER_STOP("GrackleWrapper");
   gr_time += gr_wt() - gr_t0;                          /* GRACKLE_TIMER */
