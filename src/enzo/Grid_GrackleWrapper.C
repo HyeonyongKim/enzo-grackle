@@ -321,12 +321,19 @@ int grid::GrackleWrapper()
   /* === GRACKLE-SURROGATE hook (phase-3 v0, ML-surrogate project) =====
      Set GSUR_WEIGHTS=/path/to/surrogate_weights.bin in the environment
      to replace grackle's solve_chemistry with the ML surrogate.
+     Optional GSUR_REFRESH=N: hybrid re-anchoring — each grid-solve has
+     probability 1/N of using real grackle instead, so every cell is
+     re-anchored to the true solver every ~N calls on average and drift
+     stays bounded at its ~N-step level at ~1/N of grackle's cost.
      v0 limits: MultiSpecies==2, no RT coupling, per-cell CPU loop.
      GRACKLE_TIMER/performance.out time whichever solver runs, so the
      surrogate's in-situ cost is measured by the same instrumentation. */
   static int gsur_on = -1;
+  static double gsur_refresh_p = 0.0;
+  static unsigned long long gsur_rng = 88172645463325252ULL; /* private */
   if (gsur_on < 0) {
     const char *gsur_wf = getenv("GSUR_WEIGHTS");
+    const char *gsur_rf = getenv("GSUR_REFRESH");
     gsur_on = 0;
     if (gsur_wf != NULL) {
       if (MultiSpecies == 2 && GrackleSurrogateLoad(gsur_wf) == 1)
@@ -335,9 +342,24 @@ int grid::GrackleWrapper()
         fprintf(stderr, "GSUR: disabled (load failed or MultiSpecies!=2);"
                 " falling back to grackle.\n");
     }
+    if (gsur_on == 1 && gsur_rf != NULL && atof(gsur_rf) > 0.0) {
+      gsur_refresh_p = 1.0 / atof(gsur_rf);
+      gsur_rng ^= (unsigned long long) (MyProcessorNumber * 2654435761UL + 1);
+      fprintf(stderr, "GSUR: hybrid refresh enabled, grackle every ~%s"
+              " grid-solves per cell on average.\n", gsur_rf);
+    }
   }
 
-  if (gsur_on == 1) {
+  int gsur_use = (gsur_on == 1);
+  if (gsur_use && gsur_refresh_p > 0.0) {
+    gsur_rng ^= gsur_rng << 13;                    /* xorshift64 */
+    gsur_rng ^= gsur_rng >> 7;
+    gsur_rng ^= gsur_rng << 17;
+    if ((double) (gsur_rng >> 11) / 9007199254740992.0 < gsur_refresh_p)
+      gsur_use = 0;                                /* grackle this call */
+  }
+
+  if (gsur_use == 1) {
     double *s_frac = new double[(size_t) size * 9];
     double *s_e = new double[size];
     double *s_nH = new double[size];
