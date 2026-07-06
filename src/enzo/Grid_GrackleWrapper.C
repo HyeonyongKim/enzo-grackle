@@ -366,7 +366,11 @@ int grid::GrackleWrapper()
     double *s_lZ = new double[size];
     const double v2 = (double) VelocityUnits * (double) VelocityUnits;
     const double mh_cgs = 1.67262171e-24;
-    const double solar_z = 0.01295;  /* grackle SolarMetalFractionByMass */
+    /* logZ input must use the same solar normalization the training data
+       used; the training generator reads it from the grackle config, so
+       take it from the live grackle_data (parameter file value, e.g.
+       0.02041 in production vs grackle default 0.01295). */
+    const double solar_z = (double) grackle_data->SolarMetalFractionByMass;
     float *spf[9] = {BaryonField[HINum], BaryonField[HIINum],
                      BaryonField[HMNum], BaryonField[H2INum],
                      BaryonField[H2IINum], BaryonField[HeINum],
