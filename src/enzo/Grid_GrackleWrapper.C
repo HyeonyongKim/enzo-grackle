@@ -321,10 +321,11 @@ int grid::GrackleWrapper()
   /* === GRACKLE-SURROGATE hook (phase-3 v0, ML-surrogate project) =====
      Set GSUR_WEIGHTS=/path/to/surrogate_weights.bin in the environment
      to replace grackle's solve_chemistry with the ML surrogate.
-     Optional GSUR_REFRESH=N: hybrid re-anchoring — each grid-solve has
-     probability 1/N of using real grackle instead, so every cell is
-     re-anchored to the true solver every ~N calls on average and drift
-     stays bounded at its ~N-step level at ~1/N of grackle's cost.
+     Optional GSUR_REFRESH=N: each grid-solve has probability 1/N of
+     using real grackle instead. DIAGNOSTIC ONLY — measured 2026-07-06:
+     this does NOT bound the surrogate's slow drift (drift lives in
+     quasi-conserved composition directions grackle does not restore);
+     useful for A/B-testing the two solvers in one run, not for accuracy.
      v0 limits: MultiSpecies==2, no RT coupling, per-cell CPU loop.
      GRACKLE_TIMER/performance.out time whichever solver runs, so the
      surrogate's in-situ cost is measured by the same instrumentation. */
