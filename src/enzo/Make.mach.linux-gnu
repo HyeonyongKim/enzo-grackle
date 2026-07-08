@@ -37,8 +37,8 @@ MACH_FILE  = Make.mach.linux-gnu
 #-----------------------------------------------------------------------
 
 LOCAL_HDF5_INSTALL    = /usr/local/hdf5/1.10.5_gcc85/
-LOCAL_GRACKLE_INSTALL = /home/gusdyd398/install/grackle-3.2
-LOCAL_MPI_INSTALL     = /usr/local/mpi/gcc85/mvapich2-2.3.4/
+LOCAL_GRACKLE_INSTALL = /home/HY.Kim/install/grackle/grackle-highz
+LOCAL_MPI_INSTALL     = /home/HY.Kim/install/mpich-4.1.2/mpich4
 #LOCAL_MPI_INSTALL     = /usr/local/mpi/gcc85/mvapich2-2.3.4/
 #LOCAL_HYPRE_INSTALL   = /PATH/TO/HYPRE/INSTALL   # optional
 
